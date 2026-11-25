@@ -1,0 +1,49 @@
+# Builds the MiniGraph site image (ops/Dockerfile: Astro build served by nginx) on a
+# native arm64 runner and ships it to the CI receiver on `main` (devine cluster/ci-deploy),
+# which imports it into containerd and runs ops/ci-hook.sh (installed there as
+# /etc/ci-deploy/hooks/minigraph-site) with IMAGE set.
+# Image: tomerfooks/minigraph-site:<commit sha> and :latest, node-local, never pushed to
+# a registry. Needs: secrets CI_DEPLOY_KEY (private key; public half installed with
+# cluster/ci-deploy-install.sh) and CI_KNOWN_HOSTS (main's pinned host key line);
+# variable CI_DEPLOY_HOST (ubuntu@141.148.71.59). No build args.
+# This repo is public: the workflow runs only on push to master and by hand, never on
+# pull_request, so code from forks never reaches the deploy key.
+# docs/logo.svg is in the image but a docs-only push does not deploy; run it by hand.
+# Manifests stay manual: ops/deploy.sh.
+name: deploy
+on:
+  push:
+    branches: [master]
+    paths-ignore: ['**/*.md', 'docs/**']
+  workflow_dispatch:
+concurrency: { group: deploy, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  deploy:
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04-arm
+    env: { IMAGE: tomerfooks/minigraph-site }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ops/Dockerfile
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          load: true
+          cache-from: type=gha,scope=minigraph-site
+          cache-to: type=gha,scope=minigraph-site,mode=max
+      - name: Ship to the node
+        env:
+          KEY: ${{ secrets.CI_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.CI_KNOWN_HOSTS }}
+          HOST: ${{ vars.CI_DEPLOY_HOST }}
+        run: |
+          install -m 600 /dev/null "$RUNNER_TEMP/key"; printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
+          docker save "$IMAGE:${{ github.sha }}" "$IMAGE:latest" | gzip -1 |
+            ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+                -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" "$HOST" minigraph-site

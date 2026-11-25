@@ -23,6 +23,23 @@ go run ./examples/react                  # agent | react | approval | fanout (no
 CI (`.github/workflows/ci.yml`) runs exactly: gofmt check, vet, `go test -race`,
 `go build ./...`, and a README line-count honesty check, on Go 1.24.
 
+The site deploys on push to `master`: `.github/workflows/deploy.yml` builds
+`ops/Dockerfile` on a GitHub arm64 runner, tags it `tomerfooks/minigraph-site:<sha>`
+and `:latest`, and pipes it over SSH to the CI receiver on node `main` as app
+`minigraph-site`. The receiver imports it and runs the hook `ops/ci-hook.sh`, which
+restarts `deploy/minigraph-site` in namespace `minigraph`. The hook is installed from
+the dev machine, never by CI, with devine's cluster/ci-deploy-install.sh:
+
+```sh
+cluster/ci-deploy-install.sh main minigraph ~/.ssh/ci-minigraph.pub \
+  minigraph-site=tomerfooks/minigraph-site:=ops/ci-hook.sh
+```
+
+The workflow never runs on pull requests, because the repo is public. Markdown-only
+and `docs/`-only pushes do not deploy; `workflow_dispatch` runs it by hand.
+`ops/deploy.sh` no longer builds: it applies `ops/k8s.yaml` and restarts the
+Deployment.
+
 ## Architecture
 
 Four library files, one package:
