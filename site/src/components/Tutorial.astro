@@ -10,8 +10,30 @@ interface Props {
 }
 const { title, pattern, primitives, slug, source, output, prev, next } = Astro.props
 const description = Astro.props.description ?? tutorials.find((t) => t.slug === slug)?.promise
+const url = new URL(`/tutorials/${slug}`, Astro.site).href
+const schema = [
+  {
+    '@type': 'TechArticle',
+    headline: title,
+    description,
+    url,
+    proficiencyLevel: 'Intermediate',
+    programmingLanguage: 'Go',
+    about: pattern,
+    author: { '@type': 'Person', name: 'Tomer Fooks', url: 'https://github.com/tomerfooks' },
+    isPartOf: { '@id': `${Astro.site}#website` },
+  },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'MiniGraph', item: Astro.site!.href },
+      { '@type': 'ListItem', position: 2, name: 'Tutorials', item: new URL('/tutorials', Astro.site).href },
+      { '@type': 'ListItem', position: 3, name: title, item: url },
+    ],
+  },
+]
 ---
-<Base title={`${title} — MiniGraph tutorial`} description={description}>
+<Base title={`${title}${title.toLowerCase().includes(pattern.toLowerCase()) ? '' : `: ${pattern}`} in Go | MiniGraph`} description={description} schema={schema} ogType="article">
   <article class="prose">
     <header class="tut-head">
       <div class="tut-meta">

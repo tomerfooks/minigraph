@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://minigraph.cite.co.il/sitemap.xml

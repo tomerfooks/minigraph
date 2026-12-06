@@ -1,11 +1,36 @@
 ---
 import '../styles/global.css'
-interface Props { title?: string; description?: string }
+interface Props { title?: string; description?: string; schema?: object[]; noindex?: boolean; ogType?: string }
 const {
-  title = 'MiniGraph — LangGraph for Go, 1.2% of the code',
-  description = 'MiniGraph is a 420-line, zero-dependency graph engine for Go agents: typed state, cycles, checkpoints, interrupts, parallel fan-out. You can read all of it.',
+  title = 'MiniGraph: LangGraph for Go in 420 lines, zero dependencies',
+  description = 'MiniGraph is a 420-line, zero-dependency graph engine for building AI agents in Go: typed state, cycles, checkpoints, interrupts, parallel fan-out. You can read all of it.',
+  schema = [],
+  noindex = false,
+  ogType = 'website',
 } = Astro.props
 const path = Astro.url.pathname
+const canonical = new URL(path === '/' ? '/' : path.replace(/\/$/, ''), Astro.site).href
+const ogImage = new URL('/og.png', Astro.site).href
+// Site-wide identity, plus whatever the page adds (TechArticle, BreadcrumbList, ...).
+const ld = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'WebSite', '@id': `${Astro.site}#website`, name: 'MiniGraph', url: Astro.site!.href },
+    {
+      '@type': 'SoftwareSourceCode',
+      '@id': `${Astro.site}#code`,
+      name: 'MiniGraph',
+      description: 'A LangGraph-shaped graph engine for AI agents in Go: 420 lines, zero dependencies.',
+      codeRepository: 'https://github.com/tomerfooks/minigraph',
+      programmingLanguage: 'Go',
+      runtimePlatform: 'Go 1.24',
+      license: 'https://opensource.org/licenses/MIT',
+      author: { '@type': 'Person', name: 'Tomer Fooks', url: 'https://github.com/tomerfooks' },
+      url: Astro.site!.href,
+    },
+    ...schema,
+  ],
+}
 const nav = [
   { href: '/', label: 'Home' },
   { href: '/why', label: 'Why' },
@@ -22,12 +47,23 @@ const active = (href: string) => (href === '/' ? path === '/' : path.startsWith(
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:url" content={canonical} />
     <meta property="og:site_name" content="MiniGraph" />
-    <meta property="og:image" content="/og.png" />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="MiniGraph: LangGraph for Go, 1.2% of the code" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <link rel="sitemap" href="/sitemap.xml" />
+    <script type="application/ld+json" set:html={JSON.stringify(ld)} />
     <meta name="theme-color" content="#0F1115" />
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
