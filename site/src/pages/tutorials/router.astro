@@ -1,0 +1,50 @@
+---
+import Tutorial from '../../components/Tutorial.astro'
+import Graph from '../../components/Graph.astro'
+import source from '../../../../examples/router/main.go?raw'
+import { nav } from '../../data/tutorials'
+const { prev, next } = nav('router')
+const output = `Q: I was charged twice, can I get a refund?
+   intent=billing route=classify → billing
+   A: Refunds go back to the original card within 5 business days.
+Q: The CLI shows a timeout error on upload.
+   intent=tech route=classify → tech
+   A: Raise the client timeout to 30s and retry; the logs will show the slow call.
+Q: What are your opening hours?
+   intent=unknown route=classify → general
+   A: We are open Sunday to Thursday, 9:00 to 18:00.
+Q: Does the price include VAT?
+   intent=billing route=classify → billing
+   A: Prices include VAT; the invoice shows it as a separate line.`
+---
+  <Tutorial title="Route by intent" pattern="routing" primitives={['Router', 'static edge']}
+    slug="router" source={source} output={output} prev={prev} next={next}>
+    <Fragment slot="lede">
+      <p class="lede">A classifier labels the question, and a router sends it to the one specialist that handles that label. Each question runs exactly one specialist.</p>
+    </Fragment>
+    <Fragment slot="story">
+      <p>
+        <code>classify</code> reads the question and writes an intent into the state: <code>billing</code>,
+        <code>tech</code>, or <code>unknown</code>. The router after <code>classify</code> looks the intent up in a Go
+        map and returns the node name. Anything the map does not know goes to <code>general</code>. Each specialist
+        writes an answer and has a static edge to End. Four nodes, one router, no loop.
+      </p>
+      <p>
+        In LangGraph you write this with <code>add_conditional_edges</code> and a path map from labels to nodes. Here
+        the path map is a <code>map[string]string</code> and the fallback is the last line of the router. The router
+        does no work of its own. It reads one field and returns a name.
+      </p>
+    </Fragment>
+    <Fragment slot="graph">
+      <Graph w={480} h={240}
+        nodes={[{id:'classify',x:80,y:110},{id:'billing',x:260,y:30},{id:'tech',x:260,y:110},{id:'general',x:260,y:190},{id:'end',x:420,y:110,kind:'end'}]}
+        edges={[{from:'classify',to:'billing',label:'billing'},{from:'classify',to:'tech',label:'tech'},{from:'classify',to:'general',label:'other'},{from:'billing',to:'end'},{from:'tech',to:'end'},{from:'general',to:'end'}]} />
+    </Fragment>
+    <Fragment slot="notes">
+      <div class="callout">
+        <p><strong>What to notice.</strong> The classifier and the router are separate. <code>classify</code> is a node, so its label lands in the state, shows up in every step, and is checkpointed with the rest. The router only reads that label. You can test the classifier without the graph, and swap it for a model without touching the routing.</p>
+      </div>
+      <h2>Make it real</h2>
+      <p>Replace the keyword loop in <code>classify</code> with one call to a small, cheap model. Give it the fixed list of labels and ask for exactly one back. Keep the fallback in the router: a model will sometimes return a label you did not list, and <code>general</code> catches it. Each specialist can then call a larger model with its own prompt and tools.</p>
+    </Fragment>
+  </Tutorial>

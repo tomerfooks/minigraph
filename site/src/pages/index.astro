@@ -175,7 +175,7 @@ const fan = `research := minigraph.Parallel(mergeFindings, searchWeb, searchDocs
   </section>
 
   <section class="section narrow">
-    <h2>Twelve runnable examples, no API keys</h2>
+    <h2>Fifteen runnable examples, no API keys</h2>
     <p>Every tutorial on this site is a <code>main.go</code> in the repository that CI compiles. The code on the page is the code in the file.</p>
     <Code lang="sh" code={`go run ./examples/react       # ReAct: Thought → Action → Observation
 go run ./examples/approval    # human-in-the-loop on a durable thread
@@ -193,5 +193,6 @@ go run ./examples/server      # agent behind net/http, steps as SSE`} />
     <p><strong>Is it production-ready?</strong> It is 420 lines with more test code than library code. Read it over one coffee and you will know it better than most of your dependencies.</p>
     <p><strong>Where are the LLM bindings?</strong> There are none. A node is <code>func(ctx, S) (S, error)</code>. Call your model inside one: any client, any provider, no adapter layer. <a href="/tutorials/llm">See the real-model tutorial.</a></p>
     <p><strong>Why not just use LangGraph?</strong> If you are in Python, do. If you are in Go and want the whole runtime in your head, welcome home.</p>
+    <p>More in the <a href="/faq">FAQ</a>, and how MiniGraph sits next to Eino, ADK Go and Genkit in the <a href="/go-agent-frameworks">Go agent frameworks comparison</a>.</p>
   </section>
 </Base>

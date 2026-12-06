@@ -1,0 +1,61 @@
+---
+import Tutorial from '../../components/Tutorial.astro'
+import Graph from '../../components/Graph.astro'
+import Code from '../../components/Code.astro'
+import source from '../../../../examples/memory/main.go?raw'
+import { nav } from '../../data/tutorials'
+const { prev, next } = nav('memory')
+const output = `[alice] user:  Hi, my name is Alice.
+[alice] model: Nice to meet you, Alice.
+[bob] user:  Hello.
+[bob] model: Hello. What should I call you?
+[alice] user:  What's my name?
+[alice] model: Your name is Alice. This thread has 3 messages so far.
+[bob] user:  What's my name?
+[bob] model: You have not told me your name yet.
+[bob] user:  OK, my name is Bob.
+[bob] model: Nice to meet you, Bob.
+[bob] user:  What's my name?
+[bob] model: Your name is Bob. This thread has 7 messages so far.
+thread "alice": 4 messages, last step "chat"
+thread "bob": 8 messages, last step "chat"`
+---
+  <Tutorial title="Conversation memory with threads" pattern="multi-turn chat" primitives={['thread', 'MemorySaver', 'InvokeThread', 'Step']}
+    slug="memory" source={source} output={output} prev={prev} next={next}>
+    <Fragment slot="lede">
+      <p class="lede">Chat memory is a message list in the state and one thread per user. Each turn appends a message and runs the thread again.</p>
+    </Fragment>
+    <Fragment slot="story">
+      <p>
+        The state is one field, <code>Messages</code>. The graph is one node, <code>chat</code>, which reads the whole
+        history and appends a reply. A turn loads the thread's last checkpoint, appends the user's message, saves that as a
+        <code>Step</code> at <code>Start</code>, and calls <code>InvokeThread</code>. The run routes into <code>chat</code>
+        with every earlier message in hand, so the model can answer "What's my name?" from a turn it saw before.
+      </p>
+      <p>
+        In LangGraph this is a checkpointer plus a <code>thread_id</code> in the config, and the message list is a channel
+        with an append reducer. Here the thread is a string passed to <code>InvokeThread</code>, the checkpointer is a
+        <code>MemorySaver</code>, and the append is one line in the node. Alice and Bob share the app and the
+        <code>MemorySaver</code>; their histories stay apart because they are saved under different thread names.
+      </p>
+    </Fragment>
+    <Fragment slot="graph">
+      <Graph w={300} h={120}
+        nodes={[{id:'chat',x:80,y:50},{id:'end',x:240,y:50,kind:'end'}]}
+        edges={[{from:'chat',to:'end',label:'reply appended'}]} />
+      <p>The loop is outside the graph. One user turn is one run:</p>
+      <Code lang="go" code={`cp, _, _ := saver.Load(ctx, thread)
+s := cp.State
+s.Messages = append(s.Messages, Message{Role: "user", Text: text})
+saver.Save(ctx, thread, minigraph.Step[State]{Node: minigraph.Start, State: s})
+final, err := app.InvokeThread(ctx, saver, thread, State{})`} />
+    </Fragment>
+    <Fragment slot="notes">
+      <div class="callout">
+        <p><strong>What to notice.</strong> A finished thread does not run again: its last step is <code>chat</code>, and the route from <code>chat</code> is <code>End</code>, so a plain <code>InvokeThread</code> returns the same state. Saving the new history under <code>Start</code> is what opens the next turn. It is the same move you make to answer an <code>Interrupt</code>: edit the state, save a <code>Step</code>, run the thread.</p>
+      </div>
+      <h2>Make it real</h2>
+      <p>Replace <code>chat</code> with a model call that sends <code>s.Messages</code> as the conversation, and replace <code>MemorySaver</code> with a <code>Checkpointer</code> that writes JSON to a file or a database row per thread, as in the <a href="/tutorials/durable">durable tutorial</a>. Then a user's history survives a restart and any process can serve the next turn.</p>
+      <p>Long threads outgrow the context window. Trim in the node that calls the model: send the last N messages, or keep a <code>Summary</code> field in the state that a <code>summarize</code> node rewrites when <code>Messages</code> gets long. Both are ordinary fields and ordinary nodes, saved with everything else.</p>
+    </Fragment>
+  </Tutorial>

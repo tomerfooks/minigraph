@@ -89,7 +89,7 @@ Pinned by `TestErrorStepRetriesFailedNode`, `TestInterruptAndResume`,
 
 ## Repository layout beyond the library
 
-- `examples/*/main.go` — twelve offline demos (`go build ./...` compiles them).
+- `examples/*/main.go` — fifteen offline demos (`go build ./...` compiles them).
   Each is the source of a tutorial page; the site imports the file at build
   time, so editing an example edits its tutorial.
 - `site/` — the landing site (Astro, static, no client JS). `npm install && npm

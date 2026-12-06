@@ -1,0 +1,133 @@
+---
+import Base from '../layouts/Base.astro'
+const url = new URL('/go-agent-frameworks', Astro.site).href
+const schema = [
+  {
+    '@type': 'TechArticle',
+    headline: 'Go AI agent frameworks compared',
+    description: 'MiniGraph, Eino, Google ADK Go, Genkit Go, langchaingo, LangGraph ports and Temporal, compared on size, dependencies, state model, checkpoints and human-in-the-loop.',
+    url,
+    datePublished: '2026-12-06',
+    dateModified: '2026-12-06',
+    author: { '@type': 'Person', name: 'Tomer Fooks', url: 'https://github.com/tomerfooks' },
+    isPartOf: { '@id': `${Astro.site}#website` },
+  },
+]
+---
+<Base title="Go AI agent frameworks compared: Eino, ADK Go, Genkit, MiniGraph" description="Which Go library to build AI agents with: Eino, Google ADK Go, Genkit Go, langchaingo, LangGraph ports, Temporal and MiniGraph compared on size, dependencies, state, checkpoints and interrupts." schema={schema} ogType="article">
+  <article class="prose">
+    <div class="eyebrow">Guide</div>
+    <h1>Go AI agent frameworks compared</h1>
+    <p class="lede">
+      If you want to build an AI agent in Go, you have six serious options. Google ADK Go and CloudWeGo Eino are full
+      frameworks. Genkit Go is built around Firebase and Gemini. langchaingo provides model clients and RAG pieces.
+      Temporal handles durability. MiniGraph is the 420-line graph engine.
+      Pick by how much of the stack you want the library to own.
+    </p>
+    <p>
+      Disclosure: this site is MiniGraph's. The numbers below were measured on shallow clones in September 2026:
+      library source only, tests and examples excluded, and modules counted from each <code>go.mod</code>. They
+      move with every release, so treat them as orders of magnitude.
+    </p>
+
+    <h2>The short answer</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>If you need</th><th>Use</th></tr></thead>
+      <tbody>
+        <tr><td>Gemini, Google Cloud deployment, multi-agent patterns, built-in retries and timeouts</td><td>Google ADK Go</td></tr>
+        <tr><td>Token streaming through the graph and a large component ecosystem</td><td>CloudWeGo Eino</td></tr>
+        <tr><td>Firebase, a tracing dev UI, prompt tooling</td><td>Genkit Go</td></tr>
+        <tr><td>Model clients, vector stores and RAG building blocks</td><td>langchaingo, called inside a node of whatever runs the loop</td></tr>
+        <tr><td>Workflows that survive machine loss and run for days</td><td>Temporal Go SDK</td></tr>
+        <tr><td>LangGraph's shape (typed state, cycles, checkpoints, interrupts, fan-out) as a library you can read in full</td><td>MiniGraph</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>Side by side</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th></th><th>MiniGraph</th><th>Eino</th><th>ADK Go</th><th>Genkit Go</th><th>langchaingo</th><th>Temporal SDK</th></tr></thead>
+      <tbody>
+        <tr><td>Library lines</td><td>420</td><td>~59k</td><td>~67k</td><td>~76k</td><td>~50k</td><td>~82k</td></tr>
+        <tr><td>Modules (direct / total)</td><td>0 / 0</td><td>11 / 38</td><td>35 / 97</td><td>40 / 130</td><td>64 / 286</td><td>15 / 25 + server</td></tr>
+        <tr><td>Control flow</td><td>graph, routers, cycles</td><td>Chain / Graph / Workflow</td><td>workflow agents + graph engine (2.0)</td><td>flows, <code>generate()</code> loop</td><td>agent executors</td><td>deterministic workflow code</td></tr>
+        <tr><td>State</td><td>one Go type, checked at compile time</td><td>typed node I/O, opt-in shared state</td><td>sessions</td><td>typed flow I/O</td><td>memory objects</td><td>workflow arguments</td></tr>
+        <tr><td>Checkpoints</td><td>every step</td><td>on interrupt</td><td>session persistence</td><td>yours to store</td><td>none</td><td>every event</td></tr>
+        <tr><td>Human-in-the-loop</td><td><code>*Interrupt</code> + <code>InvokeFrom</code></td><td>static and dynamic interrupts</td><td><code>RequestInputEvent</code></td><td>tool interrupts</td><td>none</td><td>Signals / Updates</td></tr>
+        <tr><td>Parallel fan-out</td><td><code>Parallel</code></td><td>parallel branches</td><td>Parallel agent, join nodes</td><td>no</td><td>no</td><td>child workflows</td></tr>
+        <tr><td>Token streaming</td><td>no (inside a node)</td><td>yes</td><td>yes</td><td>yes</td><td>callbacks</td><td>no</td></tr>
+        <tr><td>Model bindings</td><td>none</td><td>eino-ext</td><td>Gemini first</td><td>many</td><td>many</td><td>none</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>Google ADK Go</h2>
+    <p>
+      Google's Agent Development Kit for Go reached 1.0 in March 2026, and 2.0 in June added a graph-based
+      orchestration engine. It has LLM agents, Sequential, Parallel and Loop workflow agents, typed routes, retries
+      with backoff, per-node timeouts, concurrency limits and the A2A protocol. State lives in a session service
+      (in-memory, database or Vertex AI). It is the most capable Go option and also one of the largest. Choose it
+      when you are building on Gemini and Google Cloud and want the framework to make those decisions.
+    </p>
+
+    <h2>CloudWeGo Eino</h2>
+    <p>
+      ByteDance's framework has three layers: components (ChatModel, Tool, Retriever), a <code>compose</code>
+      layer (Chain, Graph, Workflow) and an ADK for agents. Its graphs are generic on input and output, and each
+      node's output type must match the next node's input. Streaming is first class, with four paradigms handled
+      by the framework. It is still 0.x, and its English documentation is thin. Choose it when you need
+      tokens to stream through the graph or want its provider ecosystem.
+    </p>
+
+    <h2>Genkit Go</h2>
+    <p>
+      Firebase Genkit for Go shipped 1.0 in September 2025. Flows are typed functions with tracing, a dev UI and
+      one-line HTTP deployment, and <code>generate()</code> runs the tool-calling loop. It is not a graph engine.
+      Interrupts happen at the tool level, and storing the message history between them is your job. Choose it for
+      Gemini, Firebase and Cloud Run, and for the developer tooling.
+    </p>
+
+    <h2>langchaingo</h2>
+    <p>
+      A Go port of classic LangChain: LLM clients, prompts, chains, memory, vector stores and agent executors. It has
+      no graph engine, checkpointer or interrupt primitive. It pairs well with a graph engine: call its
+      clients and retrievers inside a node. Watch its dependency count (286 modules in total) and its release
+      cadence.
+    </p>
+
+    <h2>LangGraph ports for Go</h2>
+    <p>
+      Several projects on GitHub port LangGraph to Go. The most complete, <code>smallnest/langgraphgo</code>, aims
+      for parity, with Redis, Postgres and SQLite checkpointers, interrupts, streaming modes and prebuilt agents, in
+      about 34k lines and with untyped, map-style state. The others are either dormant or still early. Every port that
+      has typed state and persistence lands between 8k and 35k lines.
+    </p>
+
+    <h2>Temporal</h2>
+    <p>
+      Temporal is a different category. Workflows are deterministic Go functions replayed from an event history,
+      and every model or tool call runs as an Activity with retries, timeouts and heartbeats. You get crash recovery,
+      timers, queues and multi-day waits. You also run a Temporal Service or pay for Temporal Cloud, and you follow
+      determinism rules in workflow code. Agent frameworks, MiniGraph included, can run inside an Activity.
+    </p>
+
+    <h2>MiniGraph</h2>
+    <p>
+      MiniGraph is LangGraph's core ideas in 420 lines of Go with no dependencies. A node is
+      <code>func(ctx, S) (S, error)</code> over one typed state. A router picks the next node at run time, and cycles
+      are capped by <code>MaxSteps</code>. Every step the engine yields is a checkpoint, so durable threads,
+      interrupts and retry-by-rerun all use the same <code>Step</code> value. <code>Parallel</code> runs branches
+      as goroutines and folds them with a merge you write.
+    </p>
+    <p>
+      It does not stream tokens, ship model bindings, keep checkpoint history or detect crashed workers. The
+      <a href="/why">why page</a> lists every gap and how to compose it from outside. Choose it when you are in Go,
+      want the control flow in your own code, and want a runtime you can read over one coffee.
+    </p>
+
+    <h2>Where to go next</h2>
+    <p>
+      Start with <a href="/tutorials/agent">your first loop</a>, or see how a LangGraph program maps line by line
+      in <a href="/vs-langgraph">MiniGraph vs LangGraph</a>. The <a href="/faq">FAQ</a> answers the common
+      questions about models, persistence and production use.
+    </p>
+  </article>
+</Base>

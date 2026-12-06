@@ -1,0 +1,125 @@
+---
+import Base from '../layouts/Base.astro'
+import Code from '../components/Code.astro'
+---
+<Base title="MiniGraph FAQ: LangGraph for Go, agents, models, persistence" description="Short answers about MiniGraph: is there a LangGraph for Go, how to build an AI agent in Go, model providers, human-in-the-loop, persistence, parallelism, streaming and production use.">
+  <article class="prose">
+    <div class="eyebrow">FAQ</div>
+    <h1>Questions people ask</h1>
+    <p class="lede">The short answer comes first under each question, then the detail and a link to the code that proves it.</p>
+
+    <h2>What is MiniGraph?</h2>
+    <p>
+      MiniGraph is a graph engine for AI agents in Go: 420 lines, no dependencies, MIT licensed. You write nodes as
+      <code>func(ctx, S) (S, error)</code> over one typed state, connect them with edges and routers, and run the
+      compiled graph with <code>Invoke</code> or <code>Stream</code>. It has cycles, checkpoints, interrupts for
+      human approval, and parallel fan-out. Install it with <code>go get github.com/tomerfooks/minigraph</code>.
+    </p>
+
+    <h2>Is there a LangGraph for Go?</h2>
+    <p>
+      LangChain does not publish an official LangGraph for Go. MiniGraph follows LangGraph's design (state graph,
+      conditional edges, checkpointer, interrupt, Send-style fan-out) with Go types, in 1.2% of the code. The
+      <a href="/vs-langgraph">concept mapping</a> shows each LangGraph call next to its MiniGraph equivalent. Larger
+      Go options exist too; the <a href="/go-agent-frameworks">framework comparison</a> covers Eino, ADK Go,
+      Genkit Go and the community LangGraph ports.
+    </p>
+
+    <h2>How do I build an AI agent in Go?</h2>
+    <p>
+      Put the conversation and any tool results in a struct. Write one node that calls the model and one that runs
+      tools. Add a router that loops back to the model until it stops asking for tools:
+    </p>
+    <Code lang="go" code={`app, _ := minigraph.New[State]().
+    AddNode("agent", callModel).
+    AddNode("tools", runTools).
+    AddEdge(minigraph.Start, "agent").
+    AddRouter("agent", func(ctx context.Context, s State) (string, error) {
+        if s.Done {
+            return minigraph.End, nil
+        }
+        return "tools", nil
+    }).
+    AddEdge("tools", "agent").
+    Compile()`} />
+    <p><a href="/tutorials/agent">Your first loop</a> walks through it and <a href="/tutorials/react">ReAct</a> adds a trace.</p>
+
+    <h2>Does it work with OpenAI, Anthropic, Gemini or local models?</h2>
+    <p>
+      Yes, with any of them, because MiniGraph has no model bindings. A model call is an HTTP request or SDK call
+      inside a node. <a href="/tutorials/llm">Swap in a real model</a> calls the Anthropic Messages API with
+      <code>net/http</code> and nothing else. You can use the official OpenAI or Anthropic Go SDKs, langchaingo,
+      or an Ollama client the same way.
+    </p>
+
+    <h2>How does human-in-the-loop work?</h2>
+    <p>
+      A node returns <code>&amp;minigraph.Interrupt&#123;...&#125;</code> as its error. The run stops and yields a step
+      holding that node and the state it returned. Save the step, let a person inspect or edit the state, then call
+      <code>InvokeFrom</code> with it. Routing continues from the interrupted node, and that node does not run
+      again. See <a href="/tutorials/approval">Pause for approval</a>.
+    </p>
+
+    <h2>How do I persist and resume a run?</h2>
+    <p>
+      Use <code>InvokeThread</code> or <code>StreamThread</code> with a <code>Checkpointer</code>, an interface
+      with two methods, <code>Save</code> and <code>Load</code>. Each successful step and each interrupt is saved
+      under a thread name. Run the same thread again after a crash and it continues from the last saved step.
+      <code>MemorySaver</code> ships in the library. <a href="/tutorials/durable">Crash, run again, resume</a>
+      writes JSON files, and a database version is the same two methods.
+    </p>
+
+    <h2>What happens when a node returns an error?</h2>
+    <p>
+      The run stops and yields the last completed step with the last good state. Passing that step to
+      <code>InvokeFrom</code> retries the failed node. Durable threads do not save error steps, so rerunning a
+      thread retries from the last good step too. Retry counts, backoff and timeouts are node wrappers you
+      write; <a href="/tutorials/resilience">Retries, timeouts, fallbacks</a> shows them.
+    </p>
+
+    <h2>Can nodes run in parallel?</h2>
+    <p>
+      Yes, with <code>Parallel(merge, branches...)</code>. It is itself a node: the branches run as goroutines on
+      copies of the state, the first error cancels the rest, and your <code>merge</code> folds the results in branch
+      order. See <a href="/tutorials/fanout">Parallel researchers</a> and <a href="/tutorials/mapreduce">map-reduce</a>.
+    </p>
+
+    <h2>Does it stream tokens?</h2>
+    <p>
+      No. <code>Stream</code> yields one event per completed step. To show tokens as they arrive, stream from the
+      model client inside the node and send them to the UI through a channel or callback.
+      <a href="/tutorials/server">An agent behind an HTTP endpoint</a> streams steps as server-sent events.
+    </p>
+
+    <h2>How do I stop an agent from looping forever?</h2>
+    <p>
+      <code>MaxSteps</code> caps node executions per run. The default is 25, and exceeding it returns
+      <code>ErrMaxSteps</code>. Set <code>app.MaxSteps</code> after <code>Compile</code> to raise it for long tool
+      loops. Cancelling the <code>context.Context</code> also stops a run between nodes.
+    </p>
+
+    <h2>Can I use a graph inside another graph?</h2>
+    <p>
+      Yes. <code>app.Invoke</code> already has the signature of a node, so a compiled graph can be added as a
+      node of another graph with the same state type. No subgraph API is needed.
+    </p>
+
+    <h2>Is it ready for production?</h2>
+    <p>
+      The engine is small enough to review before you depend on it, and its resume rules are pinned by tests that
+      run with the race detector in CI. It is also young, 0.x and maintained by one author. It does not detect
+      crashed workers or stop two processes from resuming the same thread, so put a lock or a queue in front of
+      it if you need that. For multi-day workflows that must survive machine loss, run nodes inside Temporal.
+    </p>
+
+    <h2>Which Go version does it need?</h2>
+    <p>Go 1.24 or newer. It uses range-over-func iterators (<code>iter.Seq2</code>), <code>maps</code> and <code>slices</code>.</p>
+
+    <h2>Why is it so small, and will it grow?</h2>
+    <p>
+      The size is the point: you can read all of it. Per-key reducers, retry policies, token streaming, model
+      bindings and a hosted platform are out of scope on purpose. Each of them can be built outside the library with
+      a node, a wrapper or a merge function. The <a href="/why">why page</a> explains each trade.
+    </p>
+  </article>
+</Base>

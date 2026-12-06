@@ -1,0 +1,54 @@
+---
+import Tutorial from '../../components/Tutorial.astro'
+import Graph from '../../components/Graph.astro'
+import source from '../../../../examples/resilience/main.go?raw'
+import { nav } from '../../data/tutorials'
+const { prev, next } = nav('resilience')
+const output = `  draft attempt 1: 429 rate limited
+  draft attempt 2: 429 rate limited
+  draft attempt 3: ok
+step draft done
+  big model: context deadline exceeded
+  small model: ok
+step summarize done
+  publish: store unavailable
+run failed: node "publish": store unavailable
+checkpoint: after "summarize"
+resume from the checkpoint:
+  publish: ok
+published=true summary="Policies wrap nodes."`
+---
+  <Tutorial title="Retries, timeouts, fallbacks" pattern="error handling" primitives={['Node wrapper', 'context.WithTimeout', 'InvokeFrom']}
+    slug="resilience" source={source} output={output} prev={prev} next={next}>
+    <Fragment slot="lede">
+      <p class="lede">A node is a function, so a retry policy is a function that takes a node and returns one. Three wrappers cover retries with backoff, timeouts, and a backup model.</p>
+    </Fragment>
+    <Fragment slot="story">
+      <p>
+        <code>retry(n, backoff, node)</code> calls the node up to <code>n</code> times and doubles the wait between
+        attempts. <code>within(d, node)</code> puts a deadline on the context the node receives.
+        <code>fallback(primary, backup)</code> runs the backup with the original state when the primary fails. In this
+        run, <code>draft</code> is rate-limited twice and succeeds on the third call. <code>summarize</code> asks a big
+        model that misses its 20 ms deadline, and a small model answers instead. <code>publish</code> fails once, with no
+        wrapper, so the run stops.
+      </p>
+      <p>
+        LangGraph attaches a <code>RetryPolicy</code> to a node when you add it. Here the policy is the node: you write
+        the wrapper once and apply it where you call <code>AddNode</code>. The engine adds one thing of its own. A failed
+        run yields the last completed step, and <code>InvokeFrom</code> on that step re-runs only the node that failed.
+      </p>
+    </Fragment>
+    <Fragment slot="graph">
+      <Graph w={560} h={150}
+        nodes={[{id:'draft',x:70,y:60},{id:'summarize',x:220,y:60},{id:'publish',x:370,y:60},{id:'end',x:510,y:60,kind:'end'}]}
+        edges={[{from:'draft',to:'summarize'},{from:'summarize',to:'publish'},{from:'publish',to:'end'}]} />
+      <p>The wrappers do not appear in the graph. To the engine, <code>retry(3, 5*time.Millisecond, flakyModel())</code> is one node that either returns a state or an error.</p>
+    </Fragment>
+    <Fragment slot="notes">
+      <div class="callout">
+        <p><strong>What to notice.</strong> After the resume, the output shows <code>publish: ok</code> and nothing else. <code>draft</code> and <code>summarize</code> do not run again, so the model is not called a fourth time. A plain error yields the step before the failure, and routing restarts from there. If you use <code>StreamThread</code>, that step is already saved, and rerunning the thread does the same thing.</p>
+      </div>
+      <h2>Make it real</h2>
+      <p>Pass <code>ctx</code> into your HTTP client so <code>within</code> can cancel the request. Retry only what is worth retrying: check for 429 and 5xx responses, and return early on <code>*minigraph.Interrupt</code> and <code>context.Canceled</code>, since neither is a failure a second call will fix. Add jitter to the backoff when many runs share one API key. For the fallback, point <code>backup</code> at a cheaper model or a cached answer.</p>
+    </Fragment>
+  </Tutorial>
