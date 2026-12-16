@@ -1,5 +1,5 @@
 #!/bin/sh
-# CI deploy hook (.github/workflows/deploy.yml). Installed on `main` as
+# ci-deploy hook, run after ops/build.sh ships an image. Installed on `main` as
 # /etc/ci-deploy/hooks/minigraph-site by devine's cluster/ci-deploy-install.sh
 #   main minigraph ~/.ssh/ci-minigraph.pub minigraph-site=tomerfooks/minigraph-site:=ops/ci-hook.sh
 # never by CI. Runs as ubuntu after ci-deploy imported

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Apply the MiniGraph site's manifests to the shared k8s cluster and restart it.
-# Images now come from .github/workflows/deploy.yml (push to master builds and ships).
+# Images: ops/build.sh.
 #
 #   ops/deploy.sh
 
